@@ -1,0 +1,110 @@
+{
+  "//": "Copy to ai-guard.config.json and edit. This single file configures both guard scripts.",
+
+  "sourceRoots": ["packages", "apps", "src"],
+
+  "fileExtensions": [".ts", ".tsx", ".js", ".jsx", ".mjs"],
+
+  "ignoredDirs": [
+    "node_modules",
+    ".git",
+    ".next",
+    "dist",
+    "build",
+    "coverage",
+    "out",
+    ".yarn",
+    ".turbo",
+    "vendor",
+    "__generated__"
+  ],
+
+  "//layers": "Lower level = lower layer. A file may import only from its own level or below.",
+  "layers": [
+    {
+      "level": 0,
+      "name": "schema",
+      "match": ["packages/schema"],
+      "allowedExternal": ["zod"],
+      "pure": true
+    },
+    { "level": 1, "name": "rules", "match": ["packages/rules"], "pure": true },
+    { "level": 2, "name": "ports", "match": ["packages/ports"], "noVendor": true },
+    {
+      "level": 3,
+      "name": "adapters",
+      "match": ["packages/http", "packages/db", "packages/llm", "packages/storage"]
+    },
+    { "level": 4, "name": "use-cases", "match": ["packages/core", "packages/pipeline"] },
+    { "level": 5, "name": "delivery", "match": ["apps/"] }
+  ],
+
+  "//importAliases": "How a bare import specifier maps back onto a repo path. $1 is the captured group.",
+  "importAliases": [
+    { "pattern": "^@acme/([a-z0-9-]+)", "path": "packages/$1" },
+    { "pattern": "^@/(.*)", "path": "src/$1" }
+  ],
+
+  "//vendorSdks": "Third-party packages that must stay behind a port. Trailing / means prefix match.",
+  "vendorSdks": [
+    "openai",
+    "@aws-sdk/",
+    "drizzle-orm",
+    "prisma",
+    "@prisma/",
+    "pg",
+    "ioredis",
+    "bullmq",
+    "axios",
+    "stripe"
+  ],
+  "vendorAllowedLayers": [3, 5],
+
+  "//purityPatterns": "Applied to every layer marked \"pure\": true.",
+  "purityPatterns": [
+    { "pattern": "\\bprocess\\.env\\b", "why": "reads the environment" },
+    { "pattern": "\\bDate\\.now\\s*\\(", "why": "reads the clock" },
+    { "pattern": "\\bnew Date\\s*\\(\\s*\\)", "why": "reads the clock" },
+    { "pattern": "\\bMath\\.random\\s*\\(", "why": "uses randomness" },
+    { "pattern": "\\bfetch\\s*\\(", "why": "performs network I/O" },
+    { "pattern": "from\\s+[\"']node:fs[\"']", "why": "performs file I/O" },
+    { "pattern": "from\\s+[\"']fs[\"']", "why": "performs file I/O" }
+  ],
+
+  "limits": {
+    "fileLines": 300,
+    "functionLines": 50,
+    "parameters": 4,
+    "nestingDepth": 3
+  },
+
+  "//bannedFilenames": "Names that describe a bucket instead of a responsibility.",
+  "bannedFilenames": ["utils.ts", "helpers.ts", "common.ts", "misc.ts", "shared.ts", "index.js"],
+
+  "//bannedPatterns": "scope/exclude are regexes tested against the posix relative path.",
+  "bannedPatterns": [
+    { "pattern": "@ts-ignore", "what": "@ts-ignore" },
+    { "pattern": "@ts-expect-error", "what": "@ts-expect-error" },
+    { "pattern": "eslint-disable", "what": "eslint-disable" },
+    { "pattern": "\\bTODO\\b|\\bFIXME\\b|\\bXXX\\b", "what": "TODO/FIXME marker", "raw": true },
+    {
+      "pattern": "\\bconsole\\.(log|debug|info)\\s*\\(",
+      "what": "console.* (use the structured logger)"
+    },
+    { "pattern": "^\\s*export\\s+default\\s", "flags": "m", "what": "default export", "exclude": "^apps/" },
+    { "pattern": "catch\\s*\\([^)]*\\)\\s*\\{\\s*\\}", "what": "empty catch block" },
+    {
+      "pattern": "\\bany\\b(?=\\s*[;,)\\]>=]|\\s*$)",
+      "flags": "m",
+      "what": "`any` type",
+      "scope": "^packages/(schema|rules)/"
+    },
+    {
+      "//": "Add one entry per stale fact your agents keep re-emitting. This is your regression net.",
+      "pattern": "\\bpnpm\\b|--filter\\s",
+      "what": "pnpm syntax (this project uses Yarn workspaces)"
+    }
+  ],
+
+  "testFilePattern": "\\.(test|spec)\\.[jt]sx?$"
+}
